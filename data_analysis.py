@@ -1,5 +1,6 @@
 import pandas as pd
-import sqlite3
+import psycopg2
+from sqlalchemy import create_engine
 import urllib.request
 import os
 import matplotlib.pyplot as plt
@@ -8,14 +9,18 @@ from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_squared_error, r2_score
 from sklearn.preprocessing import LabelEncoder
+from dotenv import load_dotenv
 import warnings
 warnings.filterwarnings('ignore') # Ignore seaborn palette warnings
+
+# Load environment variables from .env file
+load_dotenv()
 
 class MedicalInsuranceAnalyzer:
     """
     A comprehensive data analysis project that downloads medical insurance data,
-    stores it in a SQL database, performs Exploratory Data Analysis (EDA) using SQL,
-    creates visualizations, and builds a predictive Machine Learning model.
+    stores it in a PostgreSQL enterprise database, performs Exploratory Data Analysis 
+    (EDA) using SQL via psycopg2, creates visualizations, and builds a predictive ML model.
     """
     
     def __init__(self):
@@ -23,7 +28,16 @@ class MedicalInsuranceAnalyzer:
         self.data_dir = "data"
         self.output_dir = "output"
         self.csv_filename = os.path.join(self.data_dir, "insurance.csv")
-        self.db_filename = os.path.join(self.data_dir, "insurance.db")
+        
+        # Database credentials from .env
+        self.db_name = os.getenv("DB_NAME", "insurance_db")
+        self.db_user = os.getenv("DB_USER", "postgres")
+        self.db_password = os.getenv("DB_PASSWORD", "postgres")
+        self.db_host = os.getenv("DB_HOST", "localhost")
+        self.db_port = os.getenv("DB_PORT", "5432")
+        
+        # SQLAlchemy Engine String for efficient Pandas writing
+        self.db_url = f"postgresql+psycopg2://{self.db_user}:{self.db_password}@{self.db_host}:{self.db_port}/{self.db_name}"
         
         # Setup directories
         os.makedirs(self.data_dir, exist_ok=True)
@@ -39,55 +53,71 @@ class MedicalInsuranceAnalyzer:
             print("Dataset already exists locally.")
 
     def load_to_sql(self):
-        print("\n--- 2. Loading Data into SQL Database ---")
+        print("\n--- 2. Loading Data into PostgreSQL Database ---")
         df = pd.read_csv(self.csv_filename)
-        conn = sqlite3.connect(self.db_filename)
-        df.to_sql('insurance_records', conn, if_exists='replace', index=False)
-        print(f"Data successfully loaded into {self.db_filename} (Table: insurance_records)")
-        conn.close()
+        
+        try:
+            # Using SQLAlchemy engine for Pandas to_sql (Standard practice for Postgres)
+            engine = create_engine(self.db_url)
+            df.to_sql('insurance_records', engine, if_exists='replace', index=False)
+            print(f"Data successfully loaded into PostgreSQL Database '{self.db_name}' (Table: insurance_records)")
+        except Exception as e:
+            print(f"Failed to connect or write to PostgreSQL. Ensure your server is running and .env is configured correctly.\nError: {e}")
+            exit(1)
 
     def run_sql_analytics(self):
-        print("\n--- 3. Running SQL Analytics ---")
-        conn = sqlite3.connect(self.db_filename)
+        print("\n--- 3. Running SQL Analytics via psycopg2 ---")
         
-        # Query 1: Average charges by Smoker status
-        q1 = """
-        SELECT smoker, ROUND(AVG(charges), 2) as avg_charges, COUNT(*) as count
-        FROM insurance_records
-        GROUP BY smoker;
-        """
-        print("\n[SQL Query] Impact of Smoking on Charges:")
-        print(pd.read_sql_query(q1, conn))
-
-        # Query 2: Charges by Region
-        q2 = """
-        SELECT region, ROUND(AVG(charges), 2) as avg_charges
-        FROM insurance_records
-        GROUP BY region
-        ORDER BY avg_charges DESC;
-        """
-        print("\n[SQL Query] Average Charges by Region:")
-        print(pd.read_sql_query(q2, conn))
-        
-        # Query 3: BMI Categories (Using SQL CASE)
-        q3 = """
-        SELECT 
-            CASE 
-                WHEN bmi < 18.5 THEN 'Underweight'
-                WHEN bmi >= 18.5 AND bmi < 25 THEN 'Normal'
-                WHEN bmi >= 25 AND bmi < 30 THEN 'Overweight'
-                ELSE 'Obese'
-            END AS bmi_category,
-            ROUND(AVG(charges), 2) as avg_charges,
-            COUNT(*) as patient_count
-        FROM insurance_records
-        GROUP BY bmi_category
-        ORDER BY avg_charges DESC;
-        """
-        print("\n[SQL Query] Average Charges by BMI Category:")
-        print(pd.read_sql_query(q3, conn))
-
-        conn.close()
+        try:
+            # Connect via raw psycopg2 connection to demonstrate standard SQL usage
+            conn = psycopg2.connect(
+                dbname=self.db_name,
+                user=self.db_user,
+                password=self.db_password,
+                host=self.db_host,
+                port=self.db_port
+            )
+            
+            # Query 1: Average charges by Smoker status
+            q1 = """
+            SELECT smoker, ROUND(AVG(charges)::numeric, 2) as avg_charges, COUNT(*) as count
+            FROM insurance_records
+            GROUP BY smoker;
+            """
+            print("\n[SQL Query] Impact of Smoking on Charges:")
+            print(pd.read_sql_query(q1, conn))
+    
+            # Query 2: Charges by Region
+            q2 = """
+            SELECT region, ROUND(AVG(charges)::numeric, 2) as avg_charges
+            FROM insurance_records
+            GROUP BY region
+            ORDER BY avg_charges DESC;
+            """
+            print("\n[SQL Query] Average Charges by Region:")
+            print(pd.read_sql_query(q2, conn))
+            
+            # Query 3: BMI Categories (Using SQL CASE)
+            q3 = """
+            SELECT 
+                CASE 
+                    WHEN bmi < 18.5 THEN 'Underweight'
+                    WHEN bmi >= 18.5 AND bmi < 25 THEN 'Normal'
+                    WHEN bmi >= 25 AND bmi < 30 THEN 'Overweight'
+                    ELSE 'Obese'
+                END AS bmi_category,
+                ROUND(AVG(charges)::numeric, 2) as avg_charges,
+                COUNT(*) as patient_count
+            FROM insurance_records
+            GROUP BY bmi_category
+            ORDER BY avg_charges DESC;
+            """
+            print("\n[SQL Query] Average Charges by BMI Category:")
+            print(pd.read_sql_query(q3, conn))
+    
+            conn.close()
+        except Exception as e:
+             print(f"Failed to execute psycopg2 queries. \nError: {e}")
 
     def generate_visualizations(self):
         print("\n--- 4. Generating Visualizations ---")
