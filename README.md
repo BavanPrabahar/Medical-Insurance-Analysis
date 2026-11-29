@@ -51,7 +51,7 @@ flowchart LR
 | **Load** | Downloads the dataset from a commit-pinned URL and verifies its SHA-256. Validates columns, nulls, category domains and value ranges, and drops one exact duplicate row. Then rebuilds the schema and bulk-loads with `COPY` in a single transaction. |
 | **Analyze** | Runs every `.sql` file in [`sql/analytics/`](sql/analytics). The files are plain SQL, so you can read them or paste them into `psql`. |
 | **Train** | Compares five models by 5-fold cross-validation on a stratified training split, refits the best one and scores it once on the held-out test split. Stores the run (JSONB metrics) and its test predictions in PostgreSQL and saves the model with joblib. |
-| **Plots / report** | Renders the figures and writes `reports/REPORT.md` from what is stored in the database. The output is deterministic, so an unchanged re-run produces no git diff. |
+| **Plots / report** | Renders the figures and writes `reports/REPORT.md` from what is stored in the database. The output is deterministic: re-running with the same library versions produces no git diff. |
 
 ### Database design
 

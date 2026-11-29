@@ -91,7 +91,7 @@ def _decorate(
         ax.set_xlabel(xlabel, labelpad=8)
     if ylabel:
         ax.set_ylabel(ylabel, labelpad=8)
-    ax.set_title(title, loc="left", fontsize=12.5, fontweight="semibold", color=INK, pad=30)
+    ax.set_title(title, loc="left", fontsize=12.5, fontweight="bold", color=INK, pad=30)
     note = ax.annotate(
         subtitle,
         xy=(0, 1),
