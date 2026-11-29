@@ -1,0 +1,44 @@
+# PostgreSQL for the pipeline, plus an optional one-shot container that runs it.
+#
+#   docker compose up -d --wait db     # just the database; run the CLI on your machine
+#   docker compose run --rm app        # the whole pipeline inside Docker (see `make docker-run`)
+#
+# Values come from .env when it exists (see .env.example); the defaults match config.py.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-insurance_db}
+      POSTGRES_USER: ${DB_USER:-insurance}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-insurance}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    profiles: ["app"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME:-insurance_db}
+      DB_USER: ${DB_USER:-insurance}
+      DB_PASSWORD: ${DB_PASSWORD:-insurance}
+    # Write outputs as your user, not root (export UID/GID if yours are not 1000).
+    user: "${UID:-1000}:${GID:-1000}"
+    volumes:
+      - ./data:/app/data
+      - ./reports:/app/reports
+      - ./models:/app/models
+
+volumes:
+  pgdata:
