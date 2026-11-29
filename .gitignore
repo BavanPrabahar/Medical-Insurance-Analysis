@@ -1,4 +1,17 @@
-data/
-output/
+# Python
 __pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Local configuration (may contain credentials)
+.env
+
+# Downloaded data and local artifacts (reports/ is committed on purpose)
+data/
+models/
+output/
 *.db
